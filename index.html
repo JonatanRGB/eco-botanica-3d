@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eco-Botánica 3D - Recolección de Plantas, Flora Nativa & Boss Invasor</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <!-- PORTAL DE ACCESO Y SELECCIÓN DE DISPOSITIVO -->
+    <div id="portal-landing">
+        <div class="portal-container">
+            <div class="portal-badge-top">🌿 ACCESO AL JUEGO COMPLETO &bull; GOOGLE DRIVE & WEB</div>
+            <h1 class="portal-title">Eco-Botánica <span>3D</span></h1>
+            <p class="portal-description">
+                Explora el valle, cataloga 286 especies de plantas nativas, registra los 6 árboles endémicos y vence al Titan Phyto-Invasor para salvar a la Abeja Reina.
+            </p>
+
+            <div class="portal-selection-label">
+                👇 Selecciona tu plataforma para comenzar a jugar de inmediato:
+            </div>
+
+            <div class="portal-cards-grid">
+                <!-- Opción Computadora -->
+                <div id="portal-card-pc" class="portal-device-card">
+                    <span id="portal-badge-pc" class="portal-badge-detected" style="display: none;">Recomendado</span>
+                    <div>
+                        <div class="portal-device-icon">💻</div>
+                        <div class="portal-device-title">Versión Computadora</div>
+                        <div class="portal-device-desc">Optimizada para teclado y ratón con cámara 3D inmersiva libre.</div>
+                        <ul class="portal-features-list">
+                            <li>Teclado WASD y Shift para correr</li>
+                            <li>Ratón con captura de puntero 3D</li>
+                            <li>Vista en 1ª y 3ª persona (Tecla V)</li>
+                            <li>Clic Izquierdo para atacar al Boss</li>
+                        </ul>
+                    </div>
+                    <button class="btn-portal-start btn-portal-pc" onclick="startGameDirectly('pc', true)">
+                        🎮 ENTRAR AL JUEGO EN PC
+                    </button>
+                    <button class="btn-portal-secondary" onclick="startGameDirectly('pc', false)">
+                        🗺️ o Elegir Bioma (5 Mapas)
+                    </button>
+                </div>
+
+                <!-- Opción Celular -->
+                <div id="portal-card-mobile" class="portal-device-card">
+                    <span id="portal-badge-mobile" class="portal-badge-detected" style="display: none;">Recomendado</span>
+                    <div>
+                        <div class="portal-device-icon">📱</div>
+                        <div class="portal-device-title">Versión Celular / Móvil</div>
+                        <div class="portal-device-desc">Controles táctiles en pantalla adaptados para smartphones y tablets.</div>
+                        <ul class="portal-features-list">
+                            <li>Joystick virtual analógico para caminar</li>
+                            <li>Rotación táctil de cámara deslizando el dedo</li>
+                            <li>Botones en pantalla: Acción, Salto, Sprint</li>
+                            <li>Optimizado para posición horizontal</li>
+                        </ul>
+                    </div>
+                    <button class="btn-portal-start btn-portal-mobile" onclick="startGameDirectly('mobile', true)">
+                        
+                        📱 ENTRAR AL JUEGO EN CELULAR
+                    
+                    </button>
+                    <button class="btn-portal-secondary" onclick="startGameDirectly('mobile', false)">
+                        🗺️ o Elegir Bioma (5 Mapas)
+                    </button>
+                </div>
+            </div>
+
+            <div class="portal-footer-note">
+                ✨ 100% Autónomo: Ejecuta el motor 3D completo en tu navegador sin instalar nada.
+            </div>
+        </div>
+    </div>
+
+    <!-- CONTENEDOR THREE.JS -->
+    <div id="canvas-container"></div>
+
+    <!-- RETÍCULA DE APUNTADO -->
+    <div id="crosshair"></div>
+
+    <!-- EFECTO VISUAL DE PICADURA / DAÑO -->
+    <div id="sting-overlay"></div>
+
+    <!-- BARRA DE VIDA DEL JEFE FINAL (BOSS) -->
+    <div id="boss-hud">
+        <div class="boss-title-row">
+            <span>👾 Titán Phyto-Invasor <small id="boss-phase-text">Fase 1/3</small></span>
+            <span id="boss-hp-text">100%</span>
+        </div>
+        <div class="boss-bar-track">
+            <div id="boss-bar-fill" class="boss-bar-fill" style="width: 100%;"></div>
+            <span class="boss-phase-mark" style="left: 33%;"></span>
+            <span class="boss-phase-mark" style="left: 66%;"></span>
+        </div>
+        <div id="pollen-counter" class="pollen-counter" style="display:none;">🌼 Polen: <strong>0</strong></div>
+        <div id="boss-pact-container" style="display: flex; gap: 10px; margin-top: 8px;">
+            <button id="btn-boss-pact" class="btn btn-danger" onclick="chooseInvasivePact()" style="font-size: 12px; padding: 5px 14px; border: 1px solid #ff7675; box-shadow: 0 0 15px rgba(231,76,60,0.6); pointer-events: auto;">
+                ☠️ Unirse a la Planta Invasora (Final Malo)
+            </button>
+            <span style="font-size: 12px; color: #f1c40f; align-self: center; text-shadow: 0 1px 3px #000;">[Clic / E]: Lanzar polen · [F]: Calmar nidos (+5 🌼, +1 ❤)</span>
+        </div>
+    </div>
+
+    <!-- ALERTA DE DEFENSA EN TIEMPO REAL -->
+    <div id="boss-warning-box"></div>
+
+    <!-- NOTIFICACIONES EMERGENTES -->
+    <div id="toast-stack"></div>
+
+    <!-- INTERFAZ HUD -->
+    <div id="hud">
+        <div class="hud-top">
+            <!-- Estado del Jugador -->
+            <div class="hud-card status-box">
+                <div class="bar-row hearts-line">
+                    <span class="bar-label">Vida</span>
+                    <div id="hearts-row" class="hearts-row" title="Recupera corazones domesticando nidos de abejas"></div>
+                </div>
+                <div class="bar-row">
+                    <span class="bar-label">Energía</span>
+                    <div class="bar-track">
+                        <div id="stamina-bar" class="bar-fill stamina-fill"></div>
+                    </div>
+                </div>
+                <div class="biome-tag">
+                    <span>📍</span> <span id="biome-name">Mapa 1: Valle de Autlán</span>
+                </div>
+                <div class="biome-climate" id="biome-climate"></div>
+            </div>
+
+            <!-- Progreso de Exploración -->
+            <div class="hud-card hud-stats">
+                <div class="stat-pill" title="Árboles nativos registrados">
+                    <span>🌲 Árboles:</span> <strong id="stat-trees">0/6</strong>
+                </div>
+                <div class="stat-pill" title="Flora especial descubierta">
+                    <span>🌸 Flora:</span> <strong id="stat-plants">0/286</strong>
+                </div>
+                <div class="stat-pill" title="Tarros de miel cosechados">
+                    <span>🍯 Miel:</span> <strong id="stat-honey">0</strong>
+                </div>
+                <button id="btn-toggle-device" class="btn-device-switch" title="Cambiar entre modo Computadora y Celular">
+                    📱 Modo Móvil
+                </button>
+                <button id="btn-open-map-selector" class="btn-map-switch" title="Cambiar de mapa o explorar otros biomas">
+                    🗺️ Cambiar Mapa
+                </button>
+            </div>
+        </div>
+
+        <!-- Banner de Acción Central -->
+        <div id="prompt-box">
+            <span class="key-badge">[E]</span> Interactuar
+        </div>
+
+        <div class="hud-bottom">
+            <!-- Mochila de Recolección (Hotbar) -->
+            <div class="hotbar">
+                <div class="hotbar-slot selected" data-slot="0">
+                    <span class="slot-num">1</span>
+                    <span class="slot-icon">🌿</span>
+                    <span class="slot-count"></span>
+                </div>
+                <div class="hotbar-slot" data-slot="1">
+                    <span class="slot-num">2</span>
+                    <span class="slot-icon"></span>
+                    <span class="slot-count"></span>
+                </div>
+                <div class="hotbar-slot" data-slot="2">
+                    <span class="slot-num">3</span>
+                    <span class="slot-icon"></span>
+                    <span class="slot-count"></span>
+                </div>
+                <div class="hotbar-slot" data-slot="3">
+                    <span class="slot-num">4</span>
+                    <span class="slot-icon"></span>
+                    <span class="slot-count"></span>
+                </div>
+                <div class="hotbar-slot" data-slot="4">
+                    <span class="slot-num">5</span>
+                    <span class="slot-icon"></span>
+                    <span class="slot-count"></span>
+                </div>
+            </div>
+
+            <!-- Leyenda de Controles para PC -->
+            <div id="pc-controls-hint" class="controls-hint">
+                <kbd>W A S D</kbd> Moverse &bull; 
+                <kbd>Shift</kbd> Correr &bull; 
+                <kbd>Espacio</kbd> Saltar &bull; 
+                <kbd>E</kbd> Examinar / Cosechar &bull; 
+                <kbd>F</kbd> Ofrecer Flor a Abejas &bull; 
+                <kbd>B</kbd> Bitácora &bull; 
+                <kbd>V</kbd> Cámara 1ª/3ª &bull; 
+                <kbd>Clic</kbd> Disparar (Boss)
+            </div>
+        </div>
+    </div>
+
+    <!-- CONTROLES TÁCTILES VIRTUALES PARA CELULARES / TABLETS -->
+    <div id="mobile-controls" class="mobile-controls-layer" style="display: none;">
+        <!-- Zona táctil para rotar la cámara (mitad derecha de la pantalla) -->
+        <div id="touch-look-zone" class="touch-look-zone"></div>
+
+        <!-- Joystick virtual analógico (mitad izquierda) -->
+        <div id="joystick-zone" class="joystick-zone">
+            <div id="joystick-base" class="joystick-base">
+                <div id="joystick-knob" class="joystick-knob"></div>
+            </div>
+        </div>
+
+        <!-- Botones de Acción Táctiles Flotantes -->
+        <div class="mobile-actions-cluster">
+            <!-- Botón Grande Principal: Examinar / Recolectar / Atacar Boss -->
+            <button id="btn-touch-action" class="btn-touch btn-touch-main" title="Examinar / Atacar">
+                <span class="touch-icon">⚔️</span>
+                <span class="touch-label">ACCIÓN</span>
+            </button>
+
+            <!-- Botón Saltar -->
+            <button id="btn-touch-jump" class="btn-touch btn-touch-jump" title="Saltar">
+                <span class="touch-icon">🦘</span>
+                <span class="touch-label">SALTAR</span>
+            </button>
+
+            <!-- Botón Correr / Sprint -->
+            <button id="btn-touch-sprint" class="btn-touch btn-touch-sprint" title="Correr">
+                <span class="touch-icon">⚡</span>
+                <span class="touch-label">CORRER</span>
+            </button>
+
+            <!-- Botón Calmar Abejas -->
+            <button id="btn-touch-calm" class="btn-touch btn-touch-calm" title="Ofrecer flor [F]">
+                <span class="touch-icon">🌸</span>
+                <span class="touch-label">CALMAR</span>
+            </button>
+
+            <!-- Fila superior de utilidades táctiles -->
+            <div class="mobile-utility-bar">
+                <button id="btn-touch-cam" class="btn-touch-util" title="Cambiar Vista 1ª/3ª">
+                    👁️ Vista
+                </button>
+                <button id="btn-touch-journal" class="btn-touch-util" title="Abrir Bitácora">
+                    📖 Bitácora
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BANNER DE ORIENTACIÓN PARA CELULARES -->
+    <div id="orientation-banner" class="orientation-banner" style="display: none;">
+        <span>🔄 Gira tu celular a posición <strong>Horizontal</strong> para la mejor experiencia 3D</span>
+        <button onclick="document.getElementById('orientation-banner').style.display='none'">&times;</button>
+    </div>
+
+    <!-- 1. SELECTOR DE MAPAS (5 BIOMAS + ALEATORIO + BOSS + SELECCIÓN DISPOSITIVO) -->
+    <div id="modal-map-selector" class="modal-backdrop">
+        <div class="map-selector-modal">
+            <div class="device-selector-badge-row">
+                <span style="font-size: 13px; color: #a2b4a7;">Modo de juego:</span>
+                <button id="btn-mode-pc" class="btn-mode-pill active" onclick="setDeviceMode('pc')">💻 Computadora (Teclado + Ratón)</button>
+                <button id="btn-mode-mobile" class="btn-mode-pill" onclick="setDeviceMode('mobile')">📱 Celular (Controles Táctiles)</button>
+            </div>
+            <h2>🗺️ Expedición Botánica: Selector de Mapas</h2>
+            <p>Selecciona la región del valle que deseas explorar o elige un destino aleatorio para recolectar plantas y registrar árboles nativos.</p>
+            
+            <div class="maps-grid">
+                <!-- Mapa 1 -->
+                <div class="map-card active" onclick="selectMap(1)">
+                    <div class="map-card-num">Mapa 1</div>
+                    <div class="map-card-title">Valle de Autlán</div>
+                    <div class="map-card-desc">Semicálido subhúmedo: pastizales, arroyos, guácimas y tepehuajes. Conejos, venados y urracas.</div>
+                    <div class="map-card-badge">≈48 especies nativas</div>
+                </div>
+                <!-- Mapa 2 -->
+                <div class="map-card" onclick="selectMap(2)">
+                    <div class="map-card-num">Mapa 2</div>
+                    <div class="map-card-title">Selva baja en lluvias</div>
+                    <div class="map-card-desc">Cálido subhúmedo en temporada de lluvias: aguaceros, neblina y ceibas. Coatíes, ardillas y chachalacas.</div>
+                    <div class="map-card-badge">≈48 especies nativas</div>
+                </div>
+                <!-- Mapa 3 -->
+                <div class="map-card" onclick="selectMap(3)">
+                    <div class="map-card-num">Mapa 3</div>
+                    <div class="map-card-title">Cañón semiárido</div>
+                    <div class="map-card-desc">Estiaje: polvo, pitayos y agaves. Iguanas negras, armadillos y la cascabel de Autlán.</div>
+                    <div class="map-card-badge">≈48 especies nativas</div>
+                </div>
+                <!-- Mapa 4 -->
+                <div class="map-card" onclick="selectMap(4)">
+                    <div class="map-card-num">Mapa 4</div>
+                    <div class="map-card-title">Laderas del Guayacán</div>
+                    <div class="map-card-desc">Temporada seca: los guayacanes florecen y sus pétalos dorados caen con el viento.</div>
+                    <div class="map-card-badge">≈48 especies nativas</div>
+                </div>
+                <!-- Mapa 5 -->
+                <div class="map-card" onclick="selectMap(5)">
+                    <div class="map-card-num">Mapa 5</div>
+                    <div class="map-card-title">Barranca de la Sierra</div>
+                    <div class="map-card-desc">Templado de montaña con neblina al pie de la Sierra de Amula. Venados, coatíes y ardillas.</div>
+                    <div class="map-card-badge">≈48 especies nativas</div>
+                </div>
+                <!-- Mapa 6 -->
+                <div class="map-card" onclick="selectMap(6)">
+                    <div class="map-card-num">Mapa 6</div>
+                    <div class="map-card-title">Bosque nublado de la sierra</div>
+                    <div class="map-card-desc">Bosque mesófilo de montaña: neblina, encinos con musgo, pinos y helechos arborescentes muy juntos.</div>
+                    <div class="map-card-badge">≈48 especies nativas</div>
+                </div>
+            </div>
+
+            <div class="map-action-row">
+                <button class="btn btn-gold" onclick="selectRandomMap()">🎲 Mapa Aleatorio</button>
+                <button class="btn btn-primary" onclick="confirmMapSelection()">🌿 Iniciar Exploración</button>
+                <button class="btn btn-danger" onclick="startBossArena()">⚔️ Desafiar Boss: Planta Invasora</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. PANTALLA DE HOSPITAL (DERROTA AL LLEGAR A 0 DE VIDA) -->
+    <div id="modal-hospital" class="modal-backdrop">
+        <div class="hospital-modal">
+            <div class="ambulance-lights-bar">
+                <span class="light red"></span>
+                <span class="light blue"></span>
+                <span class="light red"></span>
+                <span class="light blue"></span>
+            </div>
+            <div class="hospital-badge">🚑 Alerta Médica de Emergencia &bull; ¡HAS PERDIDO!</div>
+            <h2>¡HAS PERDIDO EL CONOCIMIENTO!</h2>
+            <div class="hospital-report">
+                <p><strong>Hospital General de la Reserva Silvestre:</strong></p>
+                <ul>
+                    <li><strong>Diagnóstico de Ingreso:</strong> Perdiste tus 3 corazones. Colapso físico provocado por picaduras de abejas salvajes o ataques del Titán.</li>
+                    <li><strong>Atención de Urgencias:</strong> La ambulancia de rescate te trasladó de inmediato con sirena encendida. Fuiste ingresado a terapia intensiva donde te aplicaron antídotos botánicos y suero reparador.</li>
+                    <li><strong>Estado del Paciente:</strong> Corazones restaurados (3/3). Consejo: domesticar nidos de abejas nuevos te devuelve corazones; ¡las abejas cuidan a quien las cuida!</li>
+                </ul>
+            </div>
+            <button class="btn btn-gold" style="font-size: 16px; padding: 12px 28px;" onclick="recoverFromHospital()">
+                🏥 Recuperarse y Volver al Campamento
+            </button>
+        </div>
+    </div>
+
+    <!-- 3. MODAL DE EXAMEN BOTÁNICO (LUPA 3D CON DATOS DE EXCEL) -->
+    <div id="modal-inspection" class="modal-backdrop">
+        <div class="inspection-modal">
+            <div class="inspection-preview">
+                <div class="preview-badge">Examen Microscópico 3D</div>
+                <canvas id="specimen-canvas"></canvas>
+            </div>
+            <div class="inspection-info">
+                <div class="plant-header">
+                    <div id="insp-scientific" class="plant-scientific">Nombre Científico</div>
+                    <div id="insp-name" class="plant-title">Especie Botánica</div>
+                    <div class="plant-badges">
+                        <span id="insp-type-badge" class="badge-tag badge-nectar">Nectarífera y Polinífera</span>
+                        <span id="insp-family" class="badge-tag badge-outline">Familia</span>
+                    </div>
+                </div>
+
+                <div class="analysis-meters">
+                    <div class="meter-card">
+                        <div class="meter-title">Concentración Estimada de Azúcar</div>
+                        <div id="insp-sugar" class="meter-val">85%</div>
+                        <div class="meter-bar"><div id="insp-sugar-bar" class="meter-bar-fill" style="width: 85%;"></div></div>
+                    </div>
+                    <div class="meter-card">
+                        <div class="meter-title">Densidad de Polen Floral</div>
+                        <div id="insp-pollen" class="meter-val">65 mg/fl</div>
+                        <div class="meter-bar"><div id="insp-pollen-bar" class="meter-bar-fill" style="width: 65%; background: var(--pollen);"></div></div>
+                    </div>
+                </div>
+
+                <div id="insp-desc" class="plant-description">
+                    Descripción botánica detallada de la especie nativa.
+                </div>
+
+                <div class="bee-affinity-box">
+                    <span>🐝</span> <span id="insp-affinity">Efecto en colmena de abejas.</span>
+                </div>
+
+                <div class="inspection-actions">
+                    <button id="btn-collect-sample" class="btn btn-primary">🌱 Recoger Muestra</button>
+                    <button id="btn-register-journal" class="btn btn-gold">📖 Registrar en Bitácora</button>
+                    <button class="btn btn-outline" onclick="closeModal('modal-inspection')">Volver</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. MODAL DE LA BITÁCORA DE EXPLORACIÓN (REGISTRO DE PLANTAS) -->
+    <div id="modal-journal" class="modal-backdrop">
+        <div class="journal-modal">
+            <div class="journal-cover-header">
+                <div class="journal-title">
+                    <span class="journal-emblem">📓</span>
+                    <div>
+                        <div class="journal-title-main">Bitácora de Exploración</div>
+                        <div class="journal-title-sub">Registro de flora nativa · árboles endémicos · nidos de abejas</div>
+                    </div>
+                </div>
+                <div id="journal-progress" class="journal-progress"></div>
+                <button class="close-btn" onclick="closeModal('modal-journal')" title="Cerrar [B]">&times;</button>
+            </div>
+            <div class="journal-tabs">
+                <div class="journal-tab active" data-target="tab-plants">🌸 Flora <span class="tab-count" id="tabcount-plants"></span></div>
+                <div class="journal-tab" data-target="tab-trees">🌲 Árboles <span class="tab-count" id="tabcount-trees"></span></div>
+                <div class="journal-tab" data-target="tab-hives">🐝 Nidos <span class="tab-count" id="tabcount-hives"></span></div>
+                <div class="journal-tab" data-target="tab-fauna">🐾 Fauna <span class="tab-count" id="tabcount-fauna"></span></div>
+            </div>
+            <div class="journal-pages">
+                <!-- Tab Plantas: buscador + lista + ficha -->
+                <div id="tab-plants" class="journal-tab-content">
+                    <div class="flora-layout">
+                        <div class="flora-browser">
+                            <div id="flora-map-progress" class="flora-map-progress"></div>
+                            <div class="flora-toolbar">
+                                <input id="flora-search" type="search" placeholder="🔎 Buscar por nombre, género o familia…" autocomplete="off">
+                                <div class="flora-filters">
+                                    <div id="flora-status-chips" class="chip-row">
+                                        <button class="chip active" data-status="all">Todas</button>
+                                        <button class="chip" data-status="found">Registradas</button>
+                                        <button class="chip" data-status="missing">Pendientes</button>
+                                    </div>
+                                    <select id="flora-map">
+                                        <option value="all">Todos los mapas</option>
+                                        <option value="1">Mapa 1 · Valle</option>
+                                        <option value="2">Mapa 2 · Selva</option>
+                                        <option value="3">Mapa 3 · Cañón</option>
+                                        <option value="4">Mapa 4 · Laderas</option>
+                                        <option value="5">Mapa 5 · Barranca</option>
+                                        <option value="6">Mapa 6 · Bosque nublado</option>
+                                    </select>
+                                    <select id="flora-type">
+                                        <option value="all">Todo tipo</option>
+                                        <option value="mixta">Néctar y polen</option>
+                                        <option value="pollen">Polinífera</option>
+                                    </select>
+                                    <select id="flora-family"></select>
+                                </div>
+                            </div>
+                            <div id="flora-result-info" class="flora-result-info"></div>
+                            <div id="journal-plants-grid" class="flora-list"></div>
+                        </div>
+                        <aside id="flora-detail" class="flora-detail"></aside>
+                    </div>
+                </div>
+                <!-- Tab Árboles -->
+                <div id="tab-trees" class="journal-tab-content" style="display: none;">
+                    <div id="journal-trees-grid" class="tree-grid"></div>
+                </div>
+                <!-- Tab Nidos -->
+                <div id="tab-hives" class="journal-tab-content" style="display: none;">
+                    <div id="journal-hives-grid"></div>
+                </div>
+                <!-- Tab Fauna -->
+                <div id="tab-fauna" class="journal-tab-content" style="display: none;">
+                    <div id="journal-fauna-grid" class="tree-grid"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. FINAL BUENO (VICTORIA Y LIBERACIÓN DE LA REINA) -->
+    <div id="modal-ending-good" class="modal-backdrop">
+        <div class="ending-modal ending-good">
+            <h2>🏆 ¡FINAL BUENO: EQUILIBRIO RESTAURADO!</h2>
+            <div class="ending-text">
+                <p>¡Has derrotado al Titan Phyto-Invasor y destrozado la jaula de zarzas que aprisionaba a la <strong>Abeja Reina</strong>!</p>
+                <p style="margin-top: 10px;">
+                    Al liberarse, la Reina entona un cántico vibrante que reúne a miles de abejas nativas en un vuelo dorado. Gracias a tu valentía y dedicación botánica, las especies endémicas del valle —<strong>la Guácima, el Tepehuaje, la Ceiba sagrada, el Guayacán floreciente, el Papelillo y los majestuosos Pitayos</strong>— están a salvo de la extinción.
+                </p>
+                <p style="margin-top: 10px; color: var(--gold); font-weight: bold;">
+                    🍯 ¡Las colmenas producirán la miel más pura del bosque por generaciones venideras!
+                </p>
+            </div>
+            <button class="btn btn-gold" style="font-size: 16px; padding: 12px 28px;" onclick="returnToValley()">
+                🌿 Continuar Explorando el Valle
+            </button>
+        </div>
+    </div>
+
+    <!-- 6. FINAL MALO (PACTO CON LA PLANTA INVASORA) -->
+    <div id="modal-ending-bad" class="modal-backdrop">
+        <div class="ending-modal ending-bad">
+            <h2>☠️ FINAL MALO: EXTINCIÓN DEL ECOSISTEMA</h2>
+            <div class="ending-text">
+                <p>Has decidido ignorar el catálogo de plantas nativas y <strong>unirte a la Planta Invasora Parásita</strong>.</p>
+                <p style="margin-top: 10px;">
+                    Seducido por sus falsas promesas, permitiste que la invasora drenara la energía vital de la Abeja Reina. Sin polinizadores y con las raíces parásitas devorando el subsuelo, <strong>la Guácima, el Tepehuaje, la Ceiba, el Guayacán, el Papelillo y los Pitayos se marchitaron hasta desaparecer</strong>.
+                </p>
+                <p style="margin-top: 10px; color: #ff7675; font-weight: bold;">
+                    El valle ha quedado desolado bajo una maraña de espinas venenosas. La biodiversidad endémica se ha extinguido.
+                </p>
+            </div>
+            <button class="btn btn-danger" style="font-size: 16px; padding: 12px 28px;" onclick="returnToValley()">
+                🔄 Reiniciar y Elegir el Camino Correcto
+            </button>
+        </div>
+    </div>
+
+    <!-- 7. PÓSTER DE EXPEDICIÓN -->
+    <div id="modal-poster" class="modal-backdrop">
+        <div class="poster-modal" style="max-width: 520px; background: #111; border: 4px solid var(--gold); border-radius: 16px; padding: 16px; text-align: center;">
+            <img src="logo.png" alt="Póster de Expedición" style="width: 100%; border-radius: 8px;">
+            <button class="btn btn-outline" style="margin-top: 14px;" onclick="closeModal('modal-poster')">Cerrar Cartel</button>
+        </div>
+    </div>
+
+    <!-- SCRIPTS LOCALES (100% OFFLINE, SIN SERVIDOR Y SIN PYTHON) -->
+    <script src="three.min.js"></script>
+    <script src="lowpoly_models.js"></script>
+    <script src="trees_data.js"></script>
+    <script src="plants_data.js"></script>
+    <script src="audio.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
